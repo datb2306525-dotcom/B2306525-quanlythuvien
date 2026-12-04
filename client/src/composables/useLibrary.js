@@ -173,7 +173,7 @@ export function useLibrary() {
     String(s || '')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/g, 'd')
+      .replace(/đ/gi, 'd')
       .toLowerCase();
   const filtered = computed(() => filterCatalog(books.value, category.value, query.value));
   const isStaff = computed(() => user.value && ['Admin', 'Librarian'].includes(user.value.role));
@@ -509,17 +509,17 @@ export function useLibrary() {
       busy.value = false;
     }
   }
-  async function updateReport(report) {
+  async function updateReport(path, method, body, message) {
     busy.value = true;
+    error.value = '';
     try {
-      await api('/reports/' + report._id, {
-        method: 'PATCH',
-        body: { status: report.TrangThai, response: report.PhanHoi },
-      });
-      notify('Đã lưu kết quả xử lý.');
+      await api('/reports/' + path, { method, body });
+      notify(message);
       await loadAccount();
+      return true;
     } catch (e) {
       error.value = e.message;
+      return false;
     } finally {
       busy.value = false;
     }
@@ -623,6 +623,7 @@ export function useLibrary() {
     reportContent,
     sendReport,
     updateReport,
+    norm,
     page,
     user,
     books,

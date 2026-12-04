@@ -66,5 +66,7 @@ router.get('/book-requests', auth(), wrap(bookRequests.list));
 router.post('/book-requests', auth(['Reader']), limit, wrap(bookRequests.create));
 router.patch('/book-requests/:id', auth(), wrap(bookRequests.update));
 router.post('/reports', auth(['Reader']), limit, wrap(reports.create));
-router.patch('/reports/:id', staff, wrap(reports.update));
+router.patch('/reports/:id', staff, wrap(reports.startReview));
+router.post('/reports/:id/replies', staff, wrap(reports.reply));
+router.patch('/reports/:id/replies/:replyId/recall', staff, wrap(reports.recall));
 export default router;

@@ -160,7 +160,7 @@ export async function overview(req, res) {
       },
       { $sort: { _id: 1 } },
     ]),
-    BaoCaoSach.countDocuments({ TrangThai: { $ne: 'DaXuLy' } }),
+    BaoCaoSach.countDocuments({ TrangThai: { $ne: 'DaXuLy' }, PhanHoi: { $in: [null, ''] } }),
     Sach.aggregate([{ $group: { _id: null, available: { $sum: '$SoQuyen' } } }]),
   ]);
   res.json({

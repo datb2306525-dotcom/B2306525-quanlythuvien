@@ -39,9 +39,9 @@ test(
           },
           body: body ? JSON.stringify(body) : undefined,
         });
-        return { status: r.status, data: await r.json() };
+        return { status: r.status, data: r.status === 204 ? null : await r.json() };
       };
-      const { NhanVien, Sach, NhaXuatBan, TheoDoiMuonSach } =
+      const { BaoCaoSach, NhanVien, Sach, NhaXuatBan, TheoDoiMuonSach } =
         await import('../src/models/index.js');
       const formLogin = await fetch(base + '/auth/login', {
         method: 'POST',
@@ -49,7 +49,7 @@ test(
       });
       assert.equal(formLogin.status, 415);
       const bcrypt = (await import('bcryptjs')).default;
-      await NhanVien.create({
+      const adminAccount = await NhanVien.create({
         MSNV: 'NVTEST',
         HoTenNV: 'Test Admin',
         Password: await bcrypt.hash('TestAdmin123', 4),
@@ -57,6 +57,15 @@ test(
         ChucVu: 'Admin',
         DiaChi: 'Test',
         SoDienThoai: '0900000000',
+      });
+      const librarianAccount = await NhanVien.create({
+        MSNV: 'NVLIB',
+        HoTenNV: 'Test Librarian',
+        Password: await bcrypt.hash('TestLibrarian123', 4),
+        Email: 'librarian@test.vn',
+        ChucVu: 'Librarian',
+        DiaChi: 'Test',
+        SoDienThoai: '0900000001',
       });
       const publisher = await NhaXuatBan.create({
         MaNXB: 'NXBT',
@@ -195,64 +204,57 @@ test(
       assert.equal(report.status, 201);
       assert.equal((await request('/reports', 'GET', undefined, other)).data.length, 0);
       assert.equal((await request('/reports', 'GET', undefined, admin)).data.length, 1);
+      const reportPath = '/reports/' + report.data._id;
+      const replyPath = reportPath + '/replies';
+      const reportId = new mongoose.Types.ObjectId(report.data._id);
+      const originalFields = Object.keys(
+        await BaoCaoSach.collection.findOne({ _id: reportId }),
+      ).sort();
+      const librarian = (
+        await request('/auth/login', 'POST', {
+          email: librarianAccount.Email,
+          password: 'TestLibrarian123',
+          portal: 'admin',
+        })
+      ).data.token;
+      assert.equal((await request(replyPath, 'POST', { content: 'Tự đóng' }, reader)).status, 403);
+      assert.equal((await request(replyPath, 'POST', { content: '  ' }, admin)).status, 400);
+      assert.equal((await request(reportPath, 'PATCH', { status: 'DangXuLy' }, admin)).status, 204);
+      const sent = await request(replyPath, 'POST', { content: 'Đã tiếp nhận' }, admin);
+      assert.equal(sent.status, 201);
+      assert.equal(sent.data.TrangThai, 'DaXuLy');
+      assert.equal((await request(reportPath, 'PATCH', { status: 'DangXuLy' }, admin)).status, 409);
       assert.equal(
-        (
-          await request(
-            '/reports/' + report.data._id,
-            'PATCH',
-            {
-              status: 'DaXuLy',
-              response: 'Tự đóng',
-            },
-            reader,
-          )
-        ).status,
-        403,
-      );
-      assert.equal(
-        (
-          await request(
-            '/reports/' + report.data._id,
-            'PATCH',
-            {
-              status: 'DaXuLy',
-              response: '',
-            },
-            admin,
-          )
-        ).status,
+        (await request(reportPath, 'PATCH', { status: 'DaXuLy', response: 'Ghi đè' }, admin))
+          .status,
         400,
       );
-      assert.equal(
-        (
-          await request(
-            '/reports/' + report.data._id,
-            'PATCH',
-            {
-              status: 'DangXuLy',
-              response: 'Đã tiếp nhận',
-            },
-            admin,
-          )
-        ).status,
-        200,
-      );
-      assert.equal(
-        (
-          await request(
-            '/reports/' + report.data._id,
-            'PATCH',
-            {
-              status: 'DaXuLy',
-              response: 'Đã thay bản sách mới',
-            },
-            admin,
-          )
-        ).status,
-        200,
-      );
+      const secondReply = 'Đã thay bản sách mới. '.padEnd(2000, 'x');
+      assert.equal((await request(replyPath, 'POST', { content: secondReply }, admin)).status, 201);
       const readerReports = (await request('/reports', 'GET', undefined, reader)).data;
-      assert.equal(readerReports[0].PhanHoi, 'Đã thay bản sách mới');
+      const replies = readerReports[0].PhanHois;
+      assert.deepEqual(
+        replies.map(({ NoiDung }) => NoiDung),
+        ['Đã tiếp nhận', secondReply],
+      );
+      assert.equal(replies[0].NhanVien, undefined);
+      const recallPath = replyPath + '/' + replies[0]._id + '/recall';
+      assert.equal((await request(recallPath, 'PATCH', {}, reader)).status, 403);
+      assert.equal((await request(recallPath, 'PATCH', {}, librarian)).status, 403);
+      assert.equal((await request(recallPath, 'PATCH', { content: 'Ghi đè' }, admin)).status, 400);
+      assert.equal((await request(recallPath, 'PATCH', {}, admin)).status, 204);
+      assert.equal((await request(recallPath, 'PATCH', {}, admin)).status, 204);
+      const [afterRecall] = (await request('/reports', 'GET', undefined, reader)).data;
+      assert.equal(afterRecall.TrangThai, 'DaXuLy');
+      assert.ok(afterRecall.PhanHois[0].NgayThuHoi);
+      assert.equal(afterRecall.PhanHois[0].NoiDung, undefined);
+      assert.equal(afterRecall.PhanHois[1].NoiDung, secondReply);
+      const storedReport = await BaoCaoSach.collection.findOne({ _id: reportId });
+      assert.deepEqual(Object.keys(storedReport).sort(), originalFields);
+      assert.equal(typeof storedReport.PhanHoi, 'string');
+      const [staffReport] = (await request('/reports', 'GET', undefined, admin)).data;
+      assert.equal(staffReport.PhanHois[0].NoiDung, undefined);
+      assert.equal(staffReport.PhanHois[1].NhanVien._id, adminAccount.id);
       const reportNotifications = (await request('/notifications', 'GET', undefined, reader)).data;
       assert.deepEqual(
         reportNotifications.map(({ kind }) => kind),
@@ -267,6 +269,60 @@ test(
       const overview = await request('/admin/stats', 'GET', undefined, admin);
       assert.equal(overview.data.available, 1);
       assert.equal(overview.data.pendingReports, 0);
+      const legacyDate = new Date('2025-06-20T12:00:00.000Z');
+      const { insertedId: legacyId } = await BaoCaoSach.collection.insertOne({
+        MaSach: book._id,
+        MaDocGia: new mongoose.Types.ObjectId(a.data.user.id),
+        NoiDung: 'Báo cáo từ phiên bản trước',
+        TrangThai: 'DangXuLy',
+        PhanHoi: 'Phản hồi đã gửi ở phiên bản trước',
+        NhanVien: adminAccount._id,
+        createdAt: new Date('2025-06-19T12:00:00.000Z'),
+        updatedAt: legacyDate,
+      });
+      const findLegacy = async () =>
+        (await request('/reports', 'GET', undefined, reader)).data.find(
+          ({ _id }) => _id === String(legacyId),
+        );
+      const legacyReport = await findLegacy();
+      assert.equal(legacyReport.TrangThai, 'DaXuLy');
+      assert.equal(legacyReport.PhanHois[0].NgayGui, legacyDate.toISOString());
+      assert.match(legacyReport.PhanHois[0].NoiDung, /phiên bản trước/);
+      const legacyReplies = '/reports/' + legacyId + '/replies';
+      assert.equal(
+        (await request(legacyReplies + '/' + legacyId + '/recall', 'PATCH', {}, admin)).status,
+        204,
+      );
+      assert.equal((await findLegacy()).TrangThai, 'DaXuLy');
+      assert.equal(
+        (
+          await request(
+            legacyReplies,
+            'POST',
+            { content: 'Phản hồi bổ sung cho báo cáo cũ' },
+            librarian,
+          )
+        ).status,
+        201,
+      );
+      const legacyUpdated = await findLegacy();
+      assert.equal(legacyUpdated.PhanHois.length, 2);
+      assert.equal(legacyUpdated.PhanHois[0].NoiDung, undefined);
+      assert.equal(legacyUpdated.PhanHois[1].NoiDung, 'Phản hồi bổ sung cho báo cáo cũ');
+      const legacyStored = await BaoCaoSach.collection.findOne({ _id: legacyId });
+      assert.equal(legacyStored.PhanHois, undefined);
+      assert.ok(legacyStored.PhanHoi.includes(legacyReport.PhanHois[0].NoiDung));
+      assert.equal(
+        (
+          await request(
+            legacyReplies + '/' + legacyUpdated.PhanHois[1]._id + '/recall',
+            'PATCH',
+            {},
+            librarian,
+          )
+        ).status,
+        204,
+      );
       assert.equal(overview.data.inventory[0].titles, 1);
       assert.equal((await request('/admin/readers', 'GET', undefined, reader)).status, 403);
       assert.equal((await request('/books', 'POST', { TenSach: 'Bad' }, reader)).status, 403);

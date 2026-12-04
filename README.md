@@ -184,9 +184,15 @@ Lần đầu có thể cần mạng để tải binary MongoDB. Đã kiểm ch�
 
 Cổng `/admin` có giao diện và phiên đăng nhập riêng (`athena-admin-token`); cổng độc giả dùng `athena-token`. Đăng xuất ở một cổng không đăng xuất cổng còn lại. Khi tải lại trang, phiên được xác minh qua `/api/auth/me`. Tài khoản độc giả không đăng nhập được cổng quản trị; các API quản lý kiểm tra quyền Admin/Librarian trên máy chủ. Đường dẫn `/admin` hiển thị màn hình đăng nhập cho người chưa có phiên quản trị hợp lệ.
 
-Quản trị có các mục: tổng quan và thống kê sách theo thể loại, xử lý phiếu mượn/trả, thêm/sửa sách, nhà xuất bản, độc giả, báo cáo và phản hồi. Độc giả mở chi tiết sách để gửi phản hồi, sau đó xem trạng thái và câu trả lời ở trang **Sách của tôi**. Quản trị lọc báo cáo theo trạng thái, ghi câu trả lời và chuyển Mới tiếp nhận → Đang xử lý → Đã xử lý. Hoàn tất xử lý phải có nội dung trả lời.
+Quản trị có các mục: tổng quan và thống kê sách theo thể loại, xử lý phiếu mượn/trả, thêm/sửa sách, nhà xuất bản, độc giả, báo cáo và phản hồi. Độc giả mở chi tiết sách để gửi báo cáo, sau đó xem trạng thái và lịch sử trả lời ở trang **Sách của tôi**. Quản trị tìm theo tên sách và kết hợp lọc theo trạng thái, khoảng ngày gửi báo cáo hoặc ngày gửi phản hồi (giờ Việt Nam). Mỗi lần gửi thêm một mục vào lịch sử và tự chuyển báo cáo sang **Đã xử lý**. Admin có thể thu hồi mọi phản hồi, thủ thư chỉ thu hồi phản hồi mình gửi. Nội dung đã thu hồi được ẩn, lịch sử vẫn hiển thị thời điểm thu hồi và báo cáo vẫn ở trạng thái **Đã xử lý**.
 
-API báo cáo: `GET /api/reports` (độc giả xem của mình; nhân viên xem tất cả), `POST /api/reports` (Reader, `{bookId, content}`), `PATCH /api/reports/:id` (Admin/Librarian, `{status, response}`). Báo cáo lưu trong collection `BAOCAOSACH`.
+API báo cáo lưu dữ liệu trong collection `BAOCAOSACH`. Lịch sử được mã hóa thành chuỗi có phiên bản trong trường `PhanHoi` hiện có. Backend vẫn đọc phản hồi cũ dạng văn bản và chỉ ghi định dạng lịch sử khi gửi thêm hoặc thu hồi trên báo cáo đó. `PhanHois` là tên trường trong JSON trả về, cấu trúc lưu trữ vẫn dùng `PhanHoi`.
+
+- `GET /api/reports` trả danh sách báo cáo và lịch sử `PhanHois`. Độc giả xem báo cáo của mình và nhân viên xem tất cả.
+- `POST /api/reports` nhận `{bookId, content}` từ độc giả.
+- `PATCH /api/reports/:id` nhận `{status: 'DangXuLy'}` để nhân viên bắt đầu xử lý báo cáo mới.
+- `POST /api/reports/:id/replies` nhận `{content}` để tạo phản hồi.
+- `PATCH /api/reports/:id/replies/:replyId/recall` nhận `{}` để thu hồi phản hồi theo quyền của nhân viên.
 
 ## Đăng ký, nhận sách và quản lý bổ sung
 
