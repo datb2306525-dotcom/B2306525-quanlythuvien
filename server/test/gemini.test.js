@@ -207,6 +207,21 @@ test('Google errors are classified without exposing raw errors, metadata or keys
   }
 });
 
+test('Gemini logs safe clues for project preconditions', () => {
+  const status = 'FAILED_PRECONDITION';
+  const error = { status, message: 'User location is not supported for the API use.' };
+  assert.equal(geminiFailure(400, { error }).reason, 'region');
+  assert.deepEqual(
+    geminiFailure(400, { error: { status, message: 'Billing is not enabled for project 12345.' } }),
+    { ok: false, reason: 'precondition', httpStatus: 400, detail: 'BILLING_DISABLED' },
+  );
+  assert.equal(
+    geminiFailure(403, { error: { details: [{ reason: 'FREE_TIER_VERIFICATION_REQUIRED' }] } })
+      .detail,
+    'FREE_TIER_VERIFICATION_REQUIRED',
+  );
+});
+
 test('newer configured models omit the legacy thinkingBudget and accept models/ prefix', async () => {
   await withGemini(
     () => modelResponse(valid),

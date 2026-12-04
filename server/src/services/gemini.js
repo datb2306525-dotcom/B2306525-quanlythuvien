@@ -52,9 +52,21 @@ export function geminiFailure(httpStatus, payload) {
       'API_KEY_HTTP_REFERRER_BLOCKED',
       'API_KEY_IP_ADDRESS_BLOCKED',
       'SERVICE_DISABLED',
+      'BILLING_DISABLED',
+      'FREE_TIER_VERIFICATION_REQUIRED',
     ].includes(reason),
   );
   const message = typeof error?.message === 'string' ? error.message : '';
+  const precondition = httpStatus === 400 && error?.status === 'FAILED_PRECONDITION';
+  const unsupportedRegion =
+    /not (?:available|supported).*?\b(?:country|region|location)\b|\b(?:country|region|location)\b.*?not (?:available|supported)/i.test(
+      message,
+    );
+  const diagnostic =
+    detail ||
+    (precondition && /\bbilling\b.*?\b(?:not enabled|disabled|must be enabled)\b/i.test(message)
+      ? 'BILLING_DISABLED'
+      : undefined);
   const reason =
     httpStatus === 429
       ? 'quota'
@@ -64,18 +76,15 @@ export function geminiFailure(httpStatus, payload) {
           ? 'permission'
           : httpStatus === 404
             ? 'model'
-            : httpStatus === 400 &&
-                /not (?:available|supported).*?(?:country|region)|country.*not supported/i.test(
-                  message,
-                )
+            : httpStatus === 400 && unsupportedRegion
               ? 'region'
-              : httpStatus === 400 && error?.status === 'FAILED_PRECONDITION'
+              : precondition
                 ? 'precondition'
                 : httpStatus === 400
                   ? 'request'
                   : 'unavailable';
   // Never expose the provider's message, URLs, metadata, key or user input.
-  return { ok: false, reason, httpStatus, ...(detail ? { detail } : {}) };
+  return { ok: false, reason, httpStatus, ...(diagnostic ? { detail: diagnostic } : {}) };
 }
 
 export async function generateGemini(messages) {
