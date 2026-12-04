@@ -13,7 +13,7 @@ function aiFailureMessage(reason) {
     permission: 'Google chưa cấp quyền truy cập AI cho cấu hình hiện tại.',
     model: 'Model AI hiện không khả dụng hoặc chưa được cấp quyền truy cập.',
     region: 'Dịch vụ AI chưa hỗ trợ khu vực hoặc điều kiện sử dụng hiện tại.',
-    precondition: 'Tài khoản hoặc project chưa đáp ứng điều kiện sử dụng của Google.',
+    precondition: 'Gemini hiện chưa khả dụng.',
     request: 'Yêu cầu tới AI chưa tương thích với cấu hình model hiện tại.',
   };
   return (
@@ -137,13 +137,16 @@ function newConversation() {
           class="chat-result"
           @click="detail(r.book)"
         >
-          <b>{{ r.book.TenSach }} ↗</b><small>{{ r.reason }}</small
-          ><span :class="r.available ? 'text-success' : 'text-danger'">{{
-            r.available ? 'Có sẵn ' + r.book.SoQuyen + ' bản' : 'Hiện hết sách'
-          }}</span>
+          <b>{{ r.book.TenSach }} ↗</b>
+          <template v-if="!['book-summary', 'catalog-summary'].includes(m.mode)">
+            <small>{{ r.reason }}</small>
+            <span :class="r.available ? 'text-success' : 'text-danger'">{{
+              r.available ? 'Có sẵn ' + r.book.SoQuyen + ' bản' : 'Hiện hết sách'
+            }}</span>
+          </template>
         </button>
         <small
-          v-if="m.results?.length"
+          v-if="m.results?.length && !['book-summary', 'catalog-summary'].includes(m.mode)"
           class="chat-stock-note"
           >Tồn kho được kiểm tra khi trả lời; có thể thay đổi trước khi thủ thư duyệt.</small
         >
@@ -151,8 +154,8 @@ function newConversation() {
           v-if="m.external?.length"
           class="chat-external"
         >
-          <b>Tra cứu ngoài thư viện</b>
-          <small
+          <b>{{ m.mode === 'book-summary' ? 'Nguồn tóm tắt' : 'Tra cứu ngoài thư viện' }}</b>
+          <small v-if="m.mode !== 'book-summary'"
             >Liên kết mở trang tìm kiếm; chưa xác minh kết quả, nội dung, nơi bán hay khả năng
             mượn.</small
           >

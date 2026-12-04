@@ -25,7 +25,7 @@ test('book summary uses catalog description rather than inventing details', () =
   const reply = fallbackChat(books, 'Tóm tắt đơn giản Atomic Habits');
   assert.deepEqual(reply.bookIds, ['habits']);
   assert.ok(reply.answer.includes(books[0].MoTa));
-  assert.match(reply.answer, /chưa phải tóm tắt từ toàn văn/);
+  assert.match(reply.answer, /chỉ có phần giới thiệu này/);
 });
 
 test('personal story leads to an empathetic book suggestion', () => {
@@ -55,6 +55,36 @@ test('ambiguous follow-up asks which book rather than guessing', () => {
   ]);
   assert.deepEqual(reply.bookIds, []);
   assert.match(reply.answer, /cuốn nào/);
+});
+
+test('summary resolves an ordinal against the previous results in their displayed order', () => {
+  const reply = fallbackChat(books, 'Tóm tắt cuốn thứ hai', [
+    { role: 'assistant', text: 'Hai gợi ý', bookIds: ['python', 'habits'] },
+  ]);
+  assert.deepEqual(reply.bookIds, ['habits']);
+});
+
+test('an exact title answers the clarification and continues the summary request', () => {
+  const history = cleanHistory([
+    { role: 'assistant', text: 'Bạn muốn tóm tắt cuốn nào?', mode: 'book-clarification' },
+  ]);
+  const reply = fallbackChat(books, 'Atomic Habits', history);
+  assert.equal(reply.mode, 'catalog-summary');
+  assert.deepEqual(reply.bookIds, ['habits']);
+});
+
+test('an explicit unknown title is not replaced by the previous recommendation', () => {
+  const reply = fallbackChat(books, 'Tóm tắt Dune', [
+    { role: 'assistant', text: 'Gợi ý đọc', bookIds: ['python'] },
+  ]);
+  assert.equal(reply.mode, 'book-clarification');
+  assert.deepEqual(reply.bookIds, []);
+});
+
+test('searching for a book about a topic stays a recommendation request', () => {
+  const reply = fallbackChat(books, 'Tìm sách có nội dung về Python');
+  assert.equal(reply.mode, 'catalog-chat');
+  assert.deepEqual(reply.bookIds, ['python']);
 });
 
 test('no match offers external search without claiming availability', () => {
@@ -125,6 +155,25 @@ test('local model receives context; unknown IDs trigger grounded fallback', asyn
       assert.ok(
         JSON.parse(request().body).messages.some((m) => m.content === 'Tôi mới bắt đầu học'),
       );
+    },
+  );
+});
+
+test('a model summary receives just the book selected in the conversation', async () => {
+  await withModel(
+    'http://127.0.0.1:11434',
+    { answer: 'Sách dạy Python qua các dự án thực hành.', bookIds: ['python'], outside: [] },
+    async (request) => {
+      const reply = await converse(books, 'Có thể tóm tắt đại khái cuốn sách không?', [
+        { role: 'assistant', text: 'Gợi ý đọc', bookIds: ['python'] },
+      ]);
+      const context = JSON.parse(JSON.parse(request().body).messages.at(-1).content);
+      assert.deepEqual(context.summaryBookIds, ['python']);
+      assert.deepEqual(
+        context.catalog.map((book) => book.bookId),
+        ['python'],
+      );
+      assert.deepEqual(reply.bookIds, ['python']);
     },
   );
 });

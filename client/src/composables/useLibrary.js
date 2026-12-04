@@ -541,6 +541,7 @@ export function useLibrary() {
         role: message.role,
         text: message.text.slice(0, 1000),
         bookIds: (message.results || []).map((result) => result.bookId),
+        ...(message.mode === 'book-clarification' ? { mode: message.mode } : {}),
       }));
     chatOpen.value = true;
     question.value = '';

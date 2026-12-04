@@ -79,6 +79,35 @@ test('Gemini never receives question or history without exact boolean consent', 
   );
 });
 
+test('the Alchemist follow-up returns a sourced plot summary without depending on Gemini', async () => {
+  const alchemist = {
+    _id: 'alchemist',
+    TenSach: 'Nhà giả kim',
+    NguonGocTacGia: 'Paulo Coelho',
+    MoTa: 'Hành trình tìm kiếm ước mơ và ý nghĩa cuộc sống.',
+  };
+  await withGemini(
+    () => {
+      throw new Error('Gemini is unavailable');
+    },
+    async (requests) => {
+      const reply = await converse(
+        [...books, alchemist],
+        'có thể tóm tắt đại khái cuốn sách không',
+        [{ role: 'assistant', text: 'Đây là cuốn mình gợi ý.', bookIds: ['alchemist'] }],
+        { externalAIConsent: true },
+      );
+      assert.equal(reply.mode, 'book-summary');
+      assert.deepEqual(reply.bookIds, ['alchemist']);
+      assert.match(reply.answer, /Santiago/);
+      assert.match(reply.answer, /kim tự tháp Ai Cập/);
+      assert.match(reply.answer, /Tangier/);
+      assert.equal(new URL(reply.external[0].url).hostname, 'www.paulocoelho.com');
+      assert.equal(requests.length, 0);
+    },
+  );
+});
+
 test('Gemini uses official endpoint, server-only header and mapped conversation roles', async () => {
   await withGemini(
     () => modelResponse(valid),

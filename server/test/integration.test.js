@@ -446,7 +446,8 @@ test(
       });
       assert.equal(followup.status, 200);
       assert.equal(followup.data.results[0].bookId, book.id);
-      assert.match(followup.data.answer, /chưa phải tóm tắt từ toàn văn/);
+      assert.equal(followup.data.mode, 'catalog-summary');
+      assert.match(followup.data.answer, /chỉ có phần giới thiệu này/);
       const guide = await request('/ai/search', 'POST', { question: 'Hướng dẫn mượn sách' });
       assert.match(guide.data.answer, /Chờ nhận/);
       assert.deepEqual(guide.data.results, []);
