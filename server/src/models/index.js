@@ -165,3 +165,17 @@ export const OAuthTicket = model(
     { collection: 'OAUTH_TICKETS' },
   ),
 );
+
+const notification = new Schema(
+  {
+    recipient: { type: Schema.Types.ObjectId, ref: 'DocGia', required: true },
+    kind: {
+      ...str,
+      enum: ['loanApproved', 'loanRejected', 'bookRequestResponse', 'reportResponse'],
+    },
+    readAt: { type: Date, default: null },
+  },
+  options('THONGBAO'),
+);
+notification.index({ recipient: 1, createdAt: -1, _id: -1 });
+export const Notification = model('Notification', notification);

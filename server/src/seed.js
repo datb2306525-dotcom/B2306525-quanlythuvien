@@ -3,6 +3,10 @@ import mongoose from 'mongoose';
 import { initializeModels } from './initializeModels.js';
 import bcrypt from 'bcryptjs';
 import { NhaXuatBan, Sach, DocGia, NhanVien } from './models/index.js';
+
+if (process.env.NODE_ENV === 'production' || process.env.RENDER === 'true')
+  throw new Error('Lệnh seed tạo tài khoản mẫu và chỉ được dùng trong môi trường phát triển.');
+
 await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/QuanLyMuonSach', {
   autoIndex: false,
 });

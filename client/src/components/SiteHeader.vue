@@ -1,5 +1,6 @@
 <script setup>
 import { useLibraryContext } from '../composables/useLibrary';
+import NotificationInbox from './NotificationInbox.vue';
 const { page, user, loans, recommendations, navigate, requestLogout, openAuth } =
   useLibraryContext();
 </script>
@@ -53,6 +54,7 @@ const { page, user, loans, recommendations, navigate, requestLogout, openAuth } 
         >
       </nav>
       <div class="nav-actions">
+        <NotificationInbox v-if="user?.role === 'Reader'" />
         <button
           v-if="!user"
           class="btn btn-navy"

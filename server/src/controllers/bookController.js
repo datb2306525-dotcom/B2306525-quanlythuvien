@@ -1,4 +1,5 @@
 import { genresOf, genreLabel, matchesGenre } from '../../../shared/genres.js';
+import mongoose from 'mongoose';
 import { Sach, NhaXuatBan, TheoDoiMuonSach } from '../models/index.js';
 import { normalize } from '../services/search.js';
 import { converse } from '../services/athena.js';
@@ -69,10 +70,19 @@ export async function save(req, res) {
     if (!valid || bytes.length > 1024 * 1024)
       return res.status(400).json({ message: 'Ảnh bìa không hợp lệ hoặc vượt quá 1 MB.' });
   }
-  if (data.MaNXB && !(await NhaXuatBan.exists({ _id: data.MaNXB })))
+  if (
+    data.MaNXB !== undefined &&
+    (typeof data.MaNXB !== 'string' ||
+      !mongoose.isObjectIdOrHexString(data.MaNXB) ||
+      !(await NhaXuatBan.exists({ _id: data.MaNXB })))
+  )
     return res.status(400).json({ message: 'Nhà xuất bản không tồn tại.' });
   const b = req.params.id
-    ? await Sach.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true })
+    ? await Sach.findByIdAndUpdate(
+        req.params.id,
+        { $set: data },
+        { new: true, runValidators: true },
+      )
     : await Sach.create(data);
   if (!b) return res.status(404).json({ message: 'Không tìm thấy sách.' });
   res.json(b);

@@ -388,7 +388,7 @@ const {
       </template>
       <template v-if="modal === 'readerLock'">
         <h2>{{ lockForm.locked ? 'Khóa tài khoản độc giả' : 'Mở khóa tài khoản độc giả' }}</h2>
-        <p>{{ selected.HoLot }} {{ selected.Ten }} · {{ selected.Email }}</p>
+        <p>{{ selected.HoLot }} {{ selected.Ten }}</p>
         <form @submit.prevent="saveReaderLock">
           <label
             v-if="lockForm.locked"

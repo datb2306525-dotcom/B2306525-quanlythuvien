@@ -63,7 +63,7 @@ export async function lockReader(req, res) {
     { new: true, runValidators: true },
   );
   if (!user) return res.status(404).json({ message: 'Không tìm thấy độc giả.' });
-  res.json(user);
+  res.json({ _id: user.id, BiKhoa: user.BiKhoa, LyDoKhoa: user.LyDoKhoa });
 }
 
 const profileFields = [

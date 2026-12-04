@@ -243,7 +243,7 @@ watch(() => user.value?.id, loadRequests, { immediate: true });
         v-if="isStaff"
         class="muted"
       >
-        Độc giả: {{ row.MaDocGia?.HoLot }} {{ row.MaDocGia?.Ten }} · {{ row.MaDocGia?.Email }}
+        Độc giả: {{ row.MaDocGia?.HoLot }} {{ row.MaDocGia?.Ten }}
       </p>
       <p class="request-copy">{{ row.LyDo }}</p>
       <div

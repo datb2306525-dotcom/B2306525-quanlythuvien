@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import mongoose from 'mongoose';
 import { YeuCauBoSungSach, Sach } from '../models/index.js';
 import { normalize } from '../services/search.js';
+import { notifyReader } from './notificationController.js';
 
 export async function create(req, res) {
   const { title, author = '', isbn = '', reason } = req.body;
@@ -16,12 +18,10 @@ export async function create(req, res) {
     !reason.trim() ||
     reason.trim().length > 2000
   )
-    return res
-      .status(400)
-      .json({
-        message:
-          'Nhập tên sách (tối đa 200 ký tự), lý do (tối đa 2.000 ký tự). Tác giả tối đa 200 và ISBN tối đa 32 ký tự.',
-      });
+    return res.status(400).json({
+      message:
+        'Nhập tên sách (tối đa 200 ký tự), lý do (tối đa 2.000 ký tự). Tác giả tối đa 200 và ISBN tối đa 32 ký tự.',
+    });
   const key = (value) =>
     normalize(value)
       .replace(/[^a-z0-9]+/g, ' ')
@@ -51,7 +51,7 @@ export async function create(req, res) {
 export async function list(req, res) {
   res.json(
     await YeuCauBoSungSach.find(req.user.role === 'Reader' ? { MaDocGia: req.user.id } : {})
-      .populate('MaDocGia', 'MaDocGia HoLot Ten Email')
+      .populate('MaDocGia', 'MaDocGia HoLot Ten')
       .populate('NhanVien', 'HoTenNV')
       .populate('MaSach', 'MaSach TenSach SoQuyen NguonGocTacGia')
       .sort({ createdAt: -1 }),
@@ -91,7 +91,12 @@ export async function update(req, res) {
       return res
         .status(400)
         .json({ message: 'Ghi phản hồi cho độc giả trước khi hoàn tất phiếu.' });
-    if (status === 'DaBoSung' && (!bookId || !(await Sach.exists({ _id: bookId }))))
+    if (
+      status === 'DaBoSung' &&
+      (typeof bookId !== 'string' ||
+        !mongoose.isObjectIdOrHexString(bookId) ||
+        !(await Sach.exists({ _id: bookId })))
+    )
       return res
         .status(400)
         .json({ message: 'Chọn sách đã được thêm vào danh mục trước khi xác nhận bổ sung.' });
@@ -103,11 +108,16 @@ export async function update(req, res) {
       MaSach: status === 'DaBoSung' ? bookId : null,
     };
   }
-  const updated = await YeuCauBoSungSach.findOneAndUpdate(
-    { _id: request._id, TrangThai: request.TrangThai },
-    { $set: changes },
-    { new: true, runValidators: true },
-  );
+  const updated = await mongoose.connection.transaction(async (session) => {
+    const result = await YeuCauBoSungSach.findOneAndUpdate(
+      { _id: request._id, TrangThai: request.TrangThai },
+      { $set: changes },
+      { new: true, runValidators: true, session },
+    );
+    if (result && !reader && changes.PhanHoi)
+      await notifyReader(result.MaDocGia, 'bookRequestResponse', session);
+    return result;
+  });
   if (!updated)
     return res.status(409).json({ message: 'Phiếu vừa được cập nhật. Vui lòng tải lại.' });
   res.json(updated);

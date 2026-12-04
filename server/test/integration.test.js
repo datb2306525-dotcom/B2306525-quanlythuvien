@@ -43,6 +43,11 @@ test(
       };
       const { NhanVien, Sach, NhaXuatBan, TheoDoiMuonSach } =
         await import('../src/models/index.js');
+      const formLogin = await fetch(base + '/auth/login', {
+        method: 'POST',
+        body: new URLSearchParams({ email: 'reader@test.vn', password: 'example' }),
+      });
+      assert.equal(formLogin.status, 415);
       const bcrypt = (await import('bcryptjs')).default;
       await NhanVien.create({
         MSNV: 'NVTEST',
@@ -248,6 +253,17 @@ test(
       );
       const readerReports = (await request('/reports', 'GET', undefined, reader)).data;
       assert.equal(readerReports[0].PhanHoi, 'Đã thay bản sách mới');
+      const reportNotifications = (await request('/notifications', 'GET', undefined, reader)).data;
+      assert.deepEqual(
+        reportNotifications.map(({ kind }) => kind),
+        ['reportResponse', 'reportResponse'],
+      );
+      assert.deepEqual(Object.keys(reportNotifications[0]).sort(), [
+        '_id',
+        'createdAt',
+        'kind',
+        'readAt',
+      ]);
       const overview = await request('/admin/stats', 'GET', undefined, admin);
       assert.equal(overview.data.available, 1);
       assert.equal(overview.data.pendingReports, 0);
@@ -255,6 +271,11 @@ test(
       assert.equal((await request('/admin/readers', 'GET', undefined, reader)).status, 403);
       assert.equal((await request('/books', 'POST', { TenSach: 'Bad' }, reader)).status, 403);
       assert.equal((await request('/loans', 'POST', { bookId: book.id }, reader)).status, 400);
+      assert.equal(
+        (await request('/loans', 'POST', { ...registration, bookId: { $ne: null } }, reader))
+          .status,
+        404,
+      );
       assert.equal(
         (
           await request(
@@ -312,6 +333,23 @@ test(
       const approved = approvals.find((r) => r.status === 200).data;
       assert.equal(approved.TrangThai, 'ChoNhan');
       assert.ok(approved.MaPhieu.startsWith('PM-'));
+      const owner = String(approved.MaDocGia) === a.data.user.id ? reader : other;
+      const nonOwner = owner === reader ? other : reader;
+      const ownerNotifications = (await request('/notifications', 'GET', undefined, owner)).data;
+      const approvalNotice = ownerNotifications.find(({ kind }) => kind === 'loanApproved');
+      assert.ok(approvalNotice);
+      assert.equal(approvalNotice.readAt, null);
+      const notificationPath = '/notifications/' + approvalNotice._id;
+      assert.equal((await request('/notifications', 'GET', undefined, admin)).status, 403);
+      assert.equal((await request(notificationPath, 'PATCH', {}, nonOwner)).status, 404);
+      const markRead = await fetch(base + notificationPath, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + owner },
+        body: '{}',
+      });
+      assert.equal(markRead.status, 204);
+      const readNotifications = (await request('/notifications', 'GET', undefined, owner)).data;
+      assert.ok(readNotifications.find(({ _id }) => _id === approvalNotice._id).readAt);
       assert.equal(
         (await request('/loans/' + approved._id, 'PATCH', { action: 'return' }, admin)).status,
         400,

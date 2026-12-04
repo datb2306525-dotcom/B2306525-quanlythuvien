@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import { Sach, TheoDoiMuonSach, DocGia, NhanVien, BaoCaoSach } from '../models/index.js';
 import { fineFor } from '../services/search.js';
+import { notifyReader } from './notificationController.js';
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 export async function request(req, res) {
   const { borrowDate, returnDate, responsibility } = req.body;
@@ -22,7 +23,12 @@ export async function request(req, res) {
     throw fail(
       'Chọn ngày mượn từ hôm nay, ngày trả sau ngày mượn (tối đa 14 ngày) và xác nhận trách nhiệm.',
     );
-  if (!(await Sach.exists({ _id: req.body.bookId }))) throw fail('Sách không tồn tại.', 404);
+  if (
+    typeof req.body.bookId !== 'string' ||
+    !mongoose.isObjectIdOrHexString(req.body.bookId) ||
+    !(await Sach.exists({ _id: req.body.bookId }))
+  )
+    throw fail('Sách không tồn tại.', 404);
   const debt = await TheoDoiMuonSach.exists({
     MaDocGia: req.user.id,
     TrangThai: 'DaTra',
@@ -44,7 +50,7 @@ export async function list(req, res) {
     req.user.role === 'Reader' ? { MaDocGia: req.user.id } : {},
   )
     .populate('MaSach')
-    .populate('MaDocGia', 'MaDocGia HoLot Ten Email')
+    .populate('MaDocGia', 'MaDocGia HoLot Ten')
     .populate('NhanVien', 'HoTenNV')
     .sort({ createdAt: -1 })
     .lean();
@@ -126,6 +132,12 @@ export async function action(req, res) {
       loan.DaThanhToan = true;
     } else throw fail('Thao tác không hợp lệ.');
     await loan.save({ session });
+    if (action === 'approve' || action === 'reject')
+      await notifyReader(
+        loan.MaDocGia,
+        action === 'approve' ? 'loanApproved' : 'loanRejected',
+        session,
+      );
     result = loan;
   });
   res.json(result);
@@ -168,5 +180,10 @@ export async function overview(req, res) {
   });
 }
 export async function readers(req, res) {
-  res.json(await DocGia.find().sort({ createdAt: -1 }));
+  const fields = 'MaDocGia HoLot Ten LoaiDocGia BiKhoa LyDoKhoa';
+  res.json(
+    await DocGia.find()
+      .select(req.user.role === 'Admin' ? fields + ' Email DienThoai' : fields)
+      .sort({ createdAt: -1 }),
+  );
 }

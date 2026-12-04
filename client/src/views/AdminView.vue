@@ -373,8 +373,8 @@ const managedBooks = computed(() =>
               <tr>
                 <th>Mã độc giả</th>
                 <th>Họ tên</th>
-                <th>Email</th>
-                <th>Điện thoại</th>
+                <th v-if="user?.role === 'Admin'">Email</th>
+                <th v-if="user?.role === 'Admin'">Điện thoại</th>
                 <th>Loại độc giả</th>
                 <th>Trạng thái</th>
                 <th>Thao tác</th>
@@ -387,8 +387,8 @@ const managedBooks = computed(() =>
               >
                 <td>{{ r.MaDocGia }}</td>
                 <td>{{ r.HoLot }} {{ r.Ten }}</td>
-                <td>{{ r.Email }}</td>
-                <td>{{ r.DienThoai }}</td>
+                <td v-if="user?.role === 'Admin'">{{ r.Email }}</td>
+                <td v-if="user?.role === 'Admin'">{{ r.DienThoai }}</td>
                 <td>{{ r.LoaiDocGia }}</td>
                 <td>
                   <span :class="r.BiKhoa ? 'text-danger' : 'text-success'">{{

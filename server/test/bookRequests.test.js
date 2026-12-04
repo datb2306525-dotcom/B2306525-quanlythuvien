@@ -192,6 +192,16 @@ test(
       assert.equal(own.NhanVien.HoTenNV, 'Test Librarian');
       assert.match(own.PhanHoi, /bổ sung/);
       assert.equal(own.KhoaTrung, undefined);
+      assert.equal(own.MaDocGia.Email, undefined);
+      const inbox = (await request('/notifications', 'GET', undefined, a.token)).data;
+      assert.deepEqual(
+        inbox.map(({ kind }) => kind),
+        ['bookRequestResponse', 'bookRequestResponse'],
+      );
+      assert.equal((await request('/notifications', 'GET', undefined, staff)).status, 403);
+      const directory = (await request('/admin/readers', 'GET', undefined, staff)).data;
+      assert.ok(directory.length > 0);
+      assert.ok(directory.every(({ Email, DienThoai, DiaChi }) => !Email && !DienThoai && !DiaChi));
       assert.equal(
         (
           await request(
