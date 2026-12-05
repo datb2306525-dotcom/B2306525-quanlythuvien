@@ -1,4 +1,5 @@
 <script setup>
+import BookShowcase from '../components/BookShowcase.vue';
 import { useLibraryContext } from '../composables/useLibrary';
 const {
   page,
@@ -19,46 +20,7 @@ const {
 
 <template>
   <main v-if="page === 'home' || page === 'catalog'">
-    <section class="hero">
-      <div class="hero-orbit orbit-one"></div>
-      <div class="hero-orbit orbit-two"></div>
-      <div class="container-wide hero-inner">
-        <div class="hero-copy">
-          <div class="eyebrow"><span></span> MỞ TRANG SÁCH. MỞ TƯƠNG LAI.</div>
-          <h1>Cả một thế giới tri thức.<br /><em>Chờ bạn khám phá.</em></h1>
-          <p>
-            Tìm cuốn sách tiếp theo, nuôi dưỡng những ý tưởng lớn.<br />Hành trình của bạn bắt đầu
-            từ một trang sách.
-          </p>
-          <div class="hero-tags">
-            <span><i class="bi bi-check2-circle"></i> Tra cứu dễ dàng</span
-            ><span><i class="bi bi-check2-circle"></i> Mượn sách trực tuyến</span
-            ><span><i class="bi bi-stars"></i> Trợ lý thông minh</span>
-          </div>
-        </div>
-        <div
-          class="hero-art"
-          aria-hidden="true"
-        >
-          <div class="art-ring"></div>
-          <div class="hero-book book-back">
-            <small>STEPHEN HAWKING</small><strong>A BRIEF<br />HISTORY<br />OF TIME</strong>
-            <div class="cosmos">✧</div>
-          </div>
-          <div class="hero-book book-front">
-            <small>THE INTERNATIONAL BESTSELLER</small
-            ><strong>THE<br />PSYCHOLOGY<br /><em>of</em> MONEY</strong>
-            <div class="tree">♧</div>
-            <span>MORGAN HOUSEL</span>
-          </div>
-          <div class="floating-label">
-            <i class="bi bi-bookmark-heart-fill"></i
-            ><span>Mỗi cuốn sách<br /><b>Một chân trời mới</b></span>
-          </div>
-          <span class="art-star">✦</span>
-        </div>
-      </div>
-    </section>
+    <BookShowcase :books="books" :loading="loading" @detail="detail" />
     <div class="container-wide search-container">
       <form
         class="search-box"
