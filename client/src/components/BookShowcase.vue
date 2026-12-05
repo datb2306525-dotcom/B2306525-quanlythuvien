@@ -71,7 +71,7 @@ watch(slides, () => {
             class="showcase-slide"
           >
             <div class="showcase-copy">
-              <p class="showcase-label">Sách nổi bật · {{ active.NguonGocTacGia }}</p>
+              <p class="showcase-label">{{ active.NguonGocTacGia }}</p>
               <h1>{{ active.TenSach }}</h1>
               <p
                 v-if="active.MoTa"
@@ -81,7 +81,7 @@ watch(slides, () => {
               </p>
               <button
                 type="button"
-                class="btn btn-gold"
+                class="btn showcase-detail"
                 @click="emit('detail', active)"
               >
                 Xem chi tiết
@@ -177,12 +177,12 @@ watch(slides, () => {
 <style scoped>
 .book-showcase {
   position: relative;
-  color: white;
+  color: #352c22;
   overflow: hidden;
-  background: radial-gradient(ellipse at 82% 75%, #355368, transparent 57%), #1b3046;
+  background: #f8ebce url('../assets/athena-botanical-banner.jpg') center / cover no-repeat;
 }
 .showcase-layout {
-  padding-top: 32px;
+  padding-top: clamp(30px, 4vw, 62px);
   padding-bottom: 49px;
 }
 .showcase-stage {
@@ -192,40 +192,65 @@ watch(slides, () => {
   grid-area: 1 / 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.68fr);
+  grid-template-columns: minmax(0, 34%) minmax(0, 46%) 1fr;
   align-items: center;
   gap: 32px;
-  min-height: 274px;
+  min-height: clamp(300px, 24vw, 430px);
+}
+.showcase-copy {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: center;
 }
 .showcase-label {
-  color: #ead09a;
-  font-weight: 600;
+  color: #873524;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
   margin-bottom: 10px;
 }
 .showcase-copy h1 {
-  font-size: clamp(30px, 4vw, 56px);
+  color: #14584e;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(32px, 4vw, 68px);
+  font-weight: 700;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
 .showcase-description {
-  max-width: 60ch;
-  color: #e0e8f0;
+  max-width: 52ch;
+  margin: 14px auto 20px;
+  color: #4d3e2f;
   line-height: 1.65;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
+.showcase-detail {
+  color: #fffaf0;
+  background: #873524;
+  border-radius: 24px;
+  padding: 10px 19px;
+}
+.showcase-detail:hover,
+.showcase-detail:focus-visible {
+  color: #fffaf0;
+  background: #682719;
+}
 .showcase-art {
+  grid-column: 1;
+  grid-row: 1;
   display: grid;
   place-items: center;
 }
 .showcase-art img,
 .showcase-cover {
-  height: 240px;
+  height: clamp(175px, 19vw, 328px);
+  transform: rotate(-7deg);
   max-width: 100%;
   border-radius: 4px 9px 9px 4px;
-  box-shadow: 12px 16px 28px #09141f80;
+  box-shadow: 12px 16px 28px #5b3a2459;
 }
 .showcase-art img {
   object-fit: contain;
@@ -233,6 +258,7 @@ watch(slides, () => {
 .showcase-cover {
   aspect-ratio: 2 / 3;
   background: #344e63;
+  color: #fff9eb;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -241,7 +267,7 @@ watch(slides, () => {
   overflow-wrap: anywhere;
   box-shadow:
     inset 6px 0 #0003,
-    12px 16px 28px #09141f80;
+    12px 16px 28px #5b3a2459;
 }
 .showcase-cover strong {
   font-size: 20px;
@@ -249,6 +275,7 @@ watch(slides, () => {
 .showcase-controls {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   margin-top: 8px;
 }
@@ -257,9 +284,9 @@ watch(slides, () => {
   place-items: center;
   min-width: 34px;
   height: 34px;
-  color: white;
+  color: #643324;
   border-radius: 50%;
-  border: 1px solid #ffffff50;
+  border: 1px solid #905d4580;
   background: transparent;
 }
 .showcase-controls .showcase-dot {
@@ -269,14 +296,14 @@ watch(slides, () => {
 .showcase-dot span {
   width: 8px;
   height: 8px;
-  border: 1px solid #ead09a;
+  border: 1px solid #873524;
   border-radius: 50%;
 }
 .showcase-dot[aria-current] span {
-  background: #ead09a;
+  background: #873524;
 }
 .showcase-controls button:hover {
-  background: #ffffff26;
+  background: #a66a3526;
 }
 .book-slide-enter-active,
 .book-slide-leave-active {
@@ -295,16 +322,27 @@ watch(slides, () => {
   opacity: 0;
   transform: translateX(-16px);
 }
-@media (max-width: 620px) {
+@media (max-width: 760px) {
+  .book-showcase {
+    background-image:
+      linear-gradient(#fff3db73, #fff3db73), url('../assets/athena-botanical-banner.jpg');
+  }
+  .showcase-copy h1 {
+    font-size: clamp(26px, 6vw, 40px);
+  }
+  .showcase-description {
+    font-size: 13px;
+    -webkit-line-clamp: 2;
+  }
   .showcase-slide {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 94px);
+    grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
     gap: 12px;
     min-height: 250px;
   }
   .showcase-art img,
   .showcase-cover {
-    height: auto;
-    max-height: 142px;
+    height: clamp(95px, 28vw, 165px);
+    max-height: 165px;
   }
   .showcase-cover {
     padding: 10px 8px;
