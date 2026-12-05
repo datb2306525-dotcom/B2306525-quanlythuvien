@@ -3,10 +3,35 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
 const props = defineProps({
   books: { type: Array, required: true },
-  loading: Boolean,
 });
-const emit = defineEmits(['detail']);
-const slides = computed(() => props.books.slice(0, 5));
+const emit = defineEmits(['detail', 'browse']);
+const campaigns = [
+  {
+    key: 'literature',
+    title: 'Tuyển chọn sách văn học',
+    description: 'Khám phá tiểu thuyết, truyện ngắn và những tác phẩm văn học trong thư viện.',
+    action: 'Xem sách văn học',
+    category: 'Văn học',
+  },
+  {
+    key: 'book-day',
+    title: 'Ngày hội sách Việt',
+    description: 'Tri thức kết nối cộng đồng. Tìm một cuốn sách hay để đọc và chia sẻ.',
+    action: 'Khám phá kho sách',
+  },
+  {
+    key: 'borrowing',
+    title: 'Đăng ký mượn sách trực tuyến',
+    description: 'Chọn sách và đăng ký trước. Bạn có thể chọn thời hạn mượn tối đa 14 ngày.',
+    action: 'Chọn sách để mượn',
+  },
+];
+const slides = computed(() =>
+  campaigns.flatMap((campaign, position) => {
+    const book = props.books[position];
+    return book ? [campaign, { key: book._id, title: book.TenSach, book }] : [campaign];
+  }),
+);
 const index = ref(0);
 const paused = ref(false);
 const hovered = ref(false);
@@ -62,27 +87,33 @@ watch(slides, () => {
     @keydown.left.prevent="slides.length > 1 && select(index - 1)"
     @keydown.right.prevent="slides.length > 1 && select(index + 1)"
   >
-    <div class="container-wide showcase-layout">
+    <div class="showcase-layout">
       <div class="showcase-stage">
         <Transition name="book-slide">
           <article
-            v-if="active"
-            :key="active._id"
+            :key="active.key"
             class="showcase-slide"
+            :class="active.book ? 'showcase-book' : ['showcase-campaign', 'campaign-' + active.key]"
           >
             <div class="showcase-copy">
-              <p class="showcase-label">{{ active.NguonGocTacGia }}</p>
-              <h1>{{ active.TenSach }}</h1>
               <p
-                v-if="active.MoTa"
+                v-if="active.book"
+                class="showcase-label"
+              >
+                {{ active.book.NguonGocTacGia }}
+              </p>
+              <h1>{{ active.title }}</h1>
+              <p
+                v-if="active.book?.MoTa || active.description"
                 class="showcase-description"
               >
-                {{ active.MoTa }}
+                {{ active.book?.MoTa || active.description }}
               </p>
               <button
+                v-if="active.book"
                 type="button"
                 class="btn showcase-detail"
-                @click="emit('detail', active)"
+                @click="emit('detail', active.book)"
               >
                 Xem chi tiết
                 <i
@@ -90,35 +121,47 @@ watch(slides, () => {
                   aria-hidden="true"
                 ></i>
               </button>
+              <button
+                v-else
+                type="button"
+                class="btn showcase-detail"
+                @click="emit('browse', active.category)"
+              >
+                {{ active.action }}
+                <i
+                  class="bi bi-arrow-right"
+                  aria-hidden="true"
+                ></i>
+              </button>
             </div>
             <div
+              v-if="active.book"
               class="showcase-art"
               aria-hidden="true"
             >
               <img
-                v-if="active.AnhBia && failedCovers.get(active._id) !== active.AnhBia"
-                :src="active.AnhBia"
+                v-if="
+                  active.book.AnhBia && failedCovers.get(active.book._id) !== active.book.AnhBia
+                "
+                :src="active.book.AnhBia"
                 alt=""
-                @error="failedCovers.set(active._id, active.AnhBia)"
+                @error="failedCovers.set(active.book._id, active.book.AnhBia)"
               />
               <div
                 v-else
                 class="showcase-cover"
-                :style="{ backgroundColor: active.MauBia }"
+                :style="{ backgroundColor: active.book.MauBia }"
               >
-                <span>{{ active.NguonGocTacGia }}</span>
-                <strong>{{ active.TenSach }}</strong>
+                <span>{{ active.book.NguonGocTacGia }}</span>
+                <strong>{{ active.title }}</strong>
               </div>
             </div>
-          </article>
-          <article
-            v-else
-            key="empty"
-            class="showcase-slide"
-          >
-            <div class="showcase-copy">
-              <h1>Khám phá kho sách</h1>
-              <p>{{ loading ? 'Đang tải sách…' : 'Tìm sách theo tên, tác giả hoặc thể loại.' }}</p>
+            <div
+              v-else-if="active.key === 'borrowing'"
+              class="showcase-art"
+              aria-hidden="true"
+            >
+              <i class="bi bi-journal-bookmark borrowing-art"></i>
             </div>
           </article>
         </Transition>
@@ -138,11 +181,11 @@ watch(slides, () => {
           ></i>
         </button>
         <button
-          v-for="(book, position) in slides"
-          :key="book._id"
+          v-for="(slide, position) in slides"
+          :key="slide.key"
           type="button"
           class="showcase-dot"
-          :aria-label="'Giới thiệu ' + book.TenSach"
+          :aria-label="slide.title"
           :aria-current="position === index ? 'true' : undefined"
           @click="select(position)"
         >
@@ -179,11 +222,10 @@ watch(slides, () => {
   position: relative;
   color: #352c22;
   overflow: hidden;
-  background: #f8ebce url('../assets/athena-botanical-banner.jpg') center / cover no-repeat;
+  background: #f8ebce;
 }
 .showcase-layout {
-  padding-top: clamp(30px, 4vw, 62px);
-  padding-bottom: 49px;
+  position: relative;
 }
 .showcase-stage {
   display: grid;
@@ -195,7 +237,38 @@ watch(slides, () => {
   grid-template-columns: minmax(0, 34%) minmax(0, 46%) 1fr;
   align-items: center;
   gap: 32px;
-  min-height: clamp(300px, 24vw, 430px);
+  min-height: clamp(380px, 29vw, 520px);
+  padding: 36px max(5vw, 20px) 88px;
+  background-position: center;
+  background-size: cover;
+}
+.showcase-book {
+  background-image: url('../assets/athena-botanical-banner.jpg');
+}
+.showcase-campaign {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.campaign-literature {
+  background-color: #ffe384;
+  background-image: url('../assets/athena-literature-banner.jpg');
+}
+.campaign-literature .showcase-copy h1 {
+  color: #922819;
+}
+.campaign-book-day {
+  background-color: #fff8ed;
+  background-image: url('../assets/athena-book-day-banner.jpg');
+}
+.campaign-book-day .showcase-copy h1 {
+  color: #134b84;
+}
+.campaign-borrowing {
+  background:
+    radial-gradient(ellipse at 25% 54%, #f2bd69 0%, #f8e0ac 29%, transparent 59%), #fff3d9;
+}
+.borrowing-art {
+  color: #873524;
+  font-size: clamp(90px, 15vw, 200px);
 }
 .showcase-copy {
   grid-column: 2;
@@ -273,11 +346,18 @@ watch(slides, () => {
   font-size: 20px;
 }
 .showcase-controls {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: 36px;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  margin-top: 8px;
+  padding: 4px 8px;
+  border-radius: 30px;
+  background: #fff8e8f0;
 }
 .showcase-controls button {
   display: grid;
@@ -323,10 +403,6 @@ watch(slides, () => {
   transform: translateX(-16px);
 }
 @media (max-width: 760px) {
-  .book-showcase {
-    background-image:
-      linear-gradient(#fff3db73, #fff3db73), url('../assets/athena-botanical-banner.jpg');
-  }
   .showcase-copy h1 {
     font-size: clamp(26px, 6vw, 40px);
   }
@@ -337,7 +413,25 @@ watch(slides, () => {
   .showcase-slide {
     grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
     gap: 12px;
-    min-height: 250px;
+    min-height: 345px;
+    padding: 25px 16px 88px;
+  }
+  .showcase-book {
+    background-image:
+      linear-gradient(#fff3db90, #fff3db90), url('../assets/athena-botanical-banner.jpg');
+  }
+  .showcase-campaign {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+  }
+  .showcase-campaign .showcase-copy {
+    grid-column: 1;
+    padding: 13px;
+    border-radius: 16px;
+    background: #fff8e8e8;
+  }
+  .campaign-borrowing .showcase-art {
+    display: none;
   }
   .showcase-art img,
   .showcase-cover {

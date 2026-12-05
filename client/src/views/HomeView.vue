@@ -16,11 +16,24 @@ const {
   detail,
   ask,
 } = useLibraryContext();
+
+function browseFromBanner(genre = 'Tất cả') {
+  category.value = genre;
+  query.value = '';
+  if (page.value !== 'catalog') navigate('catalog');
+  requestAnimationFrame(() => {
+    document.getElementById('bookshelf-heading')?.scrollIntoView({ block: 'start' });
+  });
+}
 </script>
 
 <template>
   <main v-if="page === 'home' || page === 'catalog'">
-    <BookShowcase :books="books" :loading="loading" @detail="detail" />
+    <BookShowcase
+      :books="books"
+      @detail="detail"
+      @browse="browseFromBanner"
+    />
     <div class="container-wide search-container">
       <form
         class="search-box"
@@ -84,7 +97,9 @@ const {
         <div class="section-heading">
           <div>
             <div class="eyebrow dark">THE BOOKSHELF</div>
-            <h2>{{ page === 'catalog' ? 'Khám phá kho sách' : 'Những trang sách mới' }}</h2>
+            <h2 id="bookshelf-heading">
+              {{ page === 'catalog' ? 'Khám phá kho sách' : 'Những trang sách mới' }}
+            </h2>
             <p>Một chút cảm hứng cho hành trình khám phá của bạn.</p>
           </div>
           <button
