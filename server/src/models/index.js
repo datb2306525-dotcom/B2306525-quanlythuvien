@@ -52,6 +52,7 @@ const reader = new Schema(
       },
       select: false,
     },
+    PhienBanDangKyMuon: { type: Number, select: false },
     BiKhoa: { type: Boolean, default: false },
     LyDoKhoa: { type: String, default: '', maxlength: 1000 },
     LoaiDocGia: { type: String, enum: ['Sinh viên', 'Giảng viên'], default: 'Sinh viên' },

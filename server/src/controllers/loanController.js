@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import { Sach, TheoDoiMuonSach, DocGia, NhanVien, BaoCaoSach } from '../models/index.js';
 import { fineFor } from '../services/search.js';
 import { notifyReader } from './notificationController.js';
+const MAX_ACTIVE_TITLES = 4;
+const ACTIVE_LOAN_STATUSES = ['ChoDuyet', 'ChoNhan', 'DangMuon'];
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 export async function request(req, res) {
   const { borrowDate, returnDate, responsibility } = req.body;
@@ -29,19 +31,40 @@ export async function request(req, res) {
     !(await Sach.exists({ _id: req.body.bookId }))
   )
     throw fail('Sách không tồn tại.', 404);
-  const debt = await TheoDoiMuonSach.exists({
-    MaDocGia: req.user.id,
-    TrangThai: 'DaTra',
-    DaThanhToan: false,
-    $or: [{ TienPhat: { $gt: 0 } }, { TienBoiThuong: { $gt: 0 } }],
-  });
-  if (debt) throw fail('Vui lòng thanh toán khoản phạt trước khi mượn thêm sách.');
-  const loan = await TheoDoiMuonSach.create({
-    MaDocGia: req.user.id,
-    MaSach: req.body.bookId,
-    NgayMuonDuKien: new Date(borrowDate + 'T00:00:00+07:00'),
-    NgayTraDuKien: new Date(returnDate + 'T23:59:59.999+07:00'),
-    XacNhanTrachNhiem: true,
+  const loan = await mongoose.connection.transaction(async (session) => {
+    // Serialize requests from the same reader before checking the limit.
+    await DocGia.updateOne(
+      { _id: req.user.id },
+      { $inc: { PhienBanDangKyMuon: 1 } },
+      { session, timestamps: false },
+    );
+
+    const debt = await TheoDoiMuonSach.exists({
+      MaDocGia: req.user.id,
+      TrangThai: 'DaTra',
+      DaThanhToan: false,
+      $or: [{ TienPhat: { $gt: 0 } }, { TienBoiThuong: { $gt: 0 } }],
+    }).session(session);
+    if (debt) throw fail('Vui lòng thanh toán khoản phạt trước khi mượn thêm sách.');
+
+    const activeTitles = await TheoDoiMuonSach.distinct('MaSach', {
+      MaDocGia: req.user.id,
+      TrangThai: { $in: ACTIVE_LOAN_STATUSES },
+    }).session(session);
+    if (activeTitles.length >= MAX_ACTIVE_TITLES)
+      throw fail('Mỗi độc giả được mượn tối đa 4 đầu sách, gồm sách chờ duyệt, chờ nhận và đang mượn.');
+
+    const [createdLoan] = await TheoDoiMuonSach.create(
+      [{
+        MaDocGia: req.user.id,
+        MaSach: req.body.bookId,
+        NgayMuonDuKien: new Date(borrowDate + 'T00:00:00+07:00'),
+        NgayTraDuKien: new Date(returnDate + 'T23:59:59.999+07:00'),
+        XacNhanTrachNhiem: true,
+      }],
+      { session },
+    );
+    return createdLoan;
   });
   res.status(201).json(loan);
 }

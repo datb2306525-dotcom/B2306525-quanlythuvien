@@ -344,6 +344,7 @@ const {
               required
           /></label>
           <p class="muted mt-2">
+            Mỗi độc giả được mượn tối đa 4 đầu sách, gồm sách chờ duyệt, chờ nhận và đang mượn.
             Thời hạn mượn tối đa 14 ngày. Mang mã phiếu đã duyệt đến thư viện để nhận sách.
           </p>
           <label class="d-flex gap-2 align-items-start"
